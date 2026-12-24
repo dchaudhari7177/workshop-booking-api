@@ -10,7 +10,8 @@
     "strapi": "strapi",
     "typecheck": "tsc --noEmit && tsc -p tests",
     "test": "vitest run",
-    "test:postgres": "vitest run --mode postgres"
+    "test:postgres": "vitest run --mode postgres",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@strapi/database": "5.68.0",
