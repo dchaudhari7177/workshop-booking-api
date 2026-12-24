@@ -8,7 +8,8 @@
     "build": "strapi build",
     "start": "strapi start",
     "strapi": "strapi",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tests",
+    "test": "vitest run"
   },
   "dependencies": {
     "@strapi/database": "5.68.0",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@types/http-errors": "^2.0.5",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/supertest": "^7.2.1",
