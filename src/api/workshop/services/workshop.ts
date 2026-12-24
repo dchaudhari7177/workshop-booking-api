@@ -35,7 +35,8 @@ export interface LockedWorkshop {
 export const hasStarted = ({ start_time }: Pick<LockedWorkshop, 'start_time'>) =>
   new Date(start_time).getTime() <= Date.now();
 
-const isAfter = (a: string | Date, b: string | Date) => new Date(a).getTime() > new Date(b).getTime();
+const isAfter = (a: string | Date, b: string | Date) =>
+  new Date(a).getTime() > new Date(b).getTime();
 
 const invalid = (field: string, message: string) =>
   new errors.ValidationError(`${field}: ${message}`, {
@@ -113,9 +114,17 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
     };
   };
 
-  /** Two requests can both see a slug as free. The unique index then decides who gets it. */
-  const refuseTakenSlug = (error: unknown): never => {
-    throw isUniqueViolation(error) ? slugTaken() : error;
+  /**
+   * Two requests can both see a slug as free. The loser is then stopped by Strapi's own
+   * uniqueness check or, if that is too early as well, by the unique index. The slug's format
+   * was validated before, so a complaint about it here can only mean that it is taken.
+   */
+  const isSlugTaken = (error: unknown): boolean => {
+    if (error instanceof errors.ValidationError) {
+      const { errors: problems = [] } = error.details as { errors?: Array<{ path: string[] }> };
+      return problems.some(({ path }) => path.join('.') === 'slug');
+    }
+    return isUniqueViolation(error);
   };
 
   return {
@@ -189,13 +198,26 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       }
 
       const data = await toDocument(input);
-      const slug = input.slug ?? (await slugFor(input.title));
-      const created = await strapi
-        .documents(WORKSHOP)
-        .create({ data: { ...data, slug } as any })
-        .catch(refuseTakenSlug);
 
-      return this.findOne(created.documentId, viewer);
+      for (;;) {
+        const slug = input.slug ?? (await slugFor(input.title));
+
+        try {
+          const created = await strapi
+            .documents(WORKSHOP)
+            .create({ data: { ...data, slug } as any });
+
+          return await this.findOne(created.documentId, viewer);
+        } catch (error) {
+          if (!isSlugTaken(error)) {
+            throw error;
+          }
+          if (input.slug) {
+            throw slugTaken();
+          }
+          // Someone else just took the slug made from the title. Make the next one.
+        }
+      }
     },
 
     /** Changes only the given fields. The booking rules are applied in `guardUpdate`. */
@@ -217,7 +239,9 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       await strapi
         .documents(WORKSHOP)
         .update({ documentId, data: data as any })
-        .catch(refuseTakenSlug);
+        .catch((error) => {
+          throw isSlugTaken(error) ? slugTaken() : error;
+        });
 
       return this.findOne(documentId, viewer);
     },

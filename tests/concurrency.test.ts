@@ -23,6 +23,15 @@ afterAll(() => app?.stop());
 
 const book = (user: User, workshop: { documentId: string }) =>
   app.api(user.token).post(`/api/workshops/${workshop.documentId}/book`);
+const newWorkshop = async () => ({
+  title: 'Contested',
+  start_time: inHours(24),
+  end_time: inHours(26),
+  capacity: 5,
+  price: 10,
+  instructors: [(await createInstructor(app.strapi)).documentId],
+});
+const create = (data: object) => app.api(staff.token).post('/api/workshops').send({ data });
 const count = (workshop: { id: number }, status: string) =>
   app.strapi.db.query('api::booking.booking').count({ where: { workshop: workshop.id, status } });
 const statusesOf = (responses: Array<{ status: number }>) =>
@@ -55,9 +64,7 @@ describe('requests at the same moment', () => {
   it('creates one booking when the same user clicks ten times', async () => {
     const workshop = await createWorkshop(app.strapi, { capacity: 5 });
 
-    const responses = await Promise.all(
-      Array.from({ length: 10 }, () => book(users[0], workshop))
-    );
+    const responses = await Promise.all(Array.from({ length: 10 }, () => book(users[0], workshop)));
 
     expect(statusesOf(responses)).toEqual([201, ...Array(9).fill(409)]);
     expect(await count(workshop, 'confirmed')).toBe(1);
@@ -95,9 +102,7 @@ describe('requests at the same moment', () => {
     await book(users[2], workshop).expect(201);
 
     const responses = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        app.api(users[0].token).post(`/api/bookings/${seat}/cancel`)
-      )
+      Array.from({ length: 5 }, () => app.api(users[0].token).post(`/api/bookings/${seat}/cancel`))
     );
 
     expect(statusesOf(responses)).toEqual([200, 409, 409, 409, 409]);
@@ -120,22 +125,29 @@ describe('requests at the same moment', () => {
   });
 
   it('gives a contested slug to one workshop', async () => {
-    const instructor = await createInstructor(app.strapi);
-    const data = {
-      title: 'Contested',
-      slug: 'contested',
-      start_time: inHours(24),
-      end_time: inHours(26),
-      capacity: 5,
-      price: 10,
-      instructors: [instructor.documentId],
-    };
+    // Where the losers are caught depends on timing, so try it more than once.
+    for (let round = 0; round < 10; round += 1) {
+      const data = { ...(await newWorkshop()), slug: `contested-${round}` };
 
-    const responses = await Promise.all(
-      Array.from({ length: 5 }, () => app.api(staff.token).post('/api/workshops').send({ data }))
-    );
+      const responses = await Promise.all(Array.from({ length: 5 }, () => create(data)));
 
-    expect(statusesOf(responses)).toEqual([201, 409, 409, 409, 409]);
+      expect(statusesOf(responses)).toEqual([201, 409, 409, 409, 409]);
+    }
+  });
+
+  it('finds a free slug for each of five workshops created with the same title', async () => {
+    const data = { ...(await newWorkshop()), title: 'Same title' };
+
+    const responses = await Promise.all(Array.from({ length: 5 }, () => create(data)));
+
+    expect(statusesOf(responses)).toEqual(Array(5).fill(201));
+    expect(responses.map(({ body }) => body.data.slug).sort()).toEqual([
+      'same-title',
+      'same-title-2',
+      'same-title-3',
+      'same-title-4',
+      'same-title-5',
+    ]);
   });
 });
 
