@@ -9,7 +9,8 @@
     "start": "strapi start",
     "strapi": "strapi",
     "typecheck": "tsc --noEmit && tsc -p tests",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:postgres": "vitest run --mode postgres"
   },
   "dependencies": {
     "@strapi/database": "5.68.0",

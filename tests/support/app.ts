@@ -19,7 +19,6 @@ const createDatabase = async () => {
 
   if (process.env.DATABASE_CLIENT !== 'postgres') {
     const filename = path.join('.tmp', `${name}.db`);
-    process.env.DATABASE_CLIENT = 'sqlite';
     process.env.DATABASE_FILENAME = filename;
 
     return () => rm(path.join(ROOT, filename), { force: true });
