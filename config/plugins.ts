@@ -7,7 +7,9 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
       sessions: {
         // Strapi's default is short. Two hours is easier when calling the API by hand.
         accessTokenLifespan: env.int('ACCESS_TOKEN_TTL_SECONDS', 2 * 60 * 60),
-        httpOnly: true,
+        // There is no browser client, so the refresh token is returned in the body and not in
+        // a cookie. Secure cookies would also break sign-in over plain HTTP.
+        httpOnly: false,
       },
     },
   },
