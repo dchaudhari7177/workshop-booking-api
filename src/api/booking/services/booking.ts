@@ -39,7 +39,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
     strapi.service('api::booking.notification') as unknown as NotificationService;
 
   const countConfirmed = (workshopId: number): Promise<number> =>
-    bookings().count({ where: { workshop: workshopId, status: 'confirmed' } });
+    bookings().count({ where: { workshop: workshopId, state: 'confirmed' } });
 
   return {
     /** Books a seat, or a waitlist place when the workshop is full. */
@@ -47,10 +47,10 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
       const created = await strapi.db.transaction(async ({ onCommit }) => {
         const workshop = await workshopService(strapi).lock(workshopDocumentId);
 
-        if (!workshop || workshop.status === 'draft') {
+        if (!workshop || workshop.state === 'draft') {
           throw new errors.NotFoundError('Workshop not found');
         }
-        if (workshop.status === 'cancelled') {
+        if (workshop.state === 'cancelled') {
           throw conflict('WORKSHOP_CANCELLED', 'This workshop has been cancelled');
         }
         if (hasStarted(workshop)) {
@@ -63,7 +63,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
         if (existing) {
           throw conflict('ALREADY_BOOKED', 'You already have a booking for this workshop', {
             booking: existing.documentId,
-            status: existing.status,
+            status: existing.state,
           });
         }
 
@@ -71,7 +71,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
         const booking = await bookings().create({
           data: {
             reference: newBookingReference(),
-            status: hasSeat ? 'confirmed' : 'waitlisted',
+            state: hasSeat ? 'confirmed' : 'waitlisted',
             confirmed_at: hasSeat ? new Date() : null,
             active_key: key,
             user: viewer.id,
@@ -99,7 +99,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
         if (!workshop || !booking) {
           throw new errors.NotFoundError('Booking not found');
         }
-        if (booking.status === 'cancelled') {
+        if (booking.state === 'cancelled') {
           throw conflict('BOOKING_ALREADY_CANCELLED', 'This booking is already cancelled');
         }
         if (hasStarted(workshop)) {
@@ -108,7 +108,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         await bookings().update({
           where: { id: booking.id },
-          data: { status: 'cancelled', cancelled_at: new Date(), active_key: null },
+          data: { state: 'cancelled', cancelled_at: new Date(), active_key: null },
         });
         onCommit(() => notifications().cancelled(booking));
 
@@ -123,7 +123,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
      * The caller must hold the workshop lock.
      */
     async fillFreeSeats(workshop: LockedWorkshop) {
-      if (workshop.status !== 'open' || hasStarted(workshop)) {
+      if (workshop.state !== 'open' || hasStarted(workshop)) {
         return;
       }
 
@@ -135,7 +135,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
       await strapi.db.transaction(async ({ onCommit }) => {
         const next = await bookings().findMany({
-          where: { workshop: workshop.id, status: 'waitlisted' },
+          where: { workshop: workshop.id, state: 'waitlisted' },
           // Ids are handed out under the workshop lock, so they follow the queue exactly.
           // createdAt can tie within a millisecond, or drift between servers.
           orderBy: { id: 'asc' },
@@ -148,7 +148,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         await bookings().updateMany({
           where: { id: { $in: next.map(({ id }) => id) } },
-          data: { status: 'confirmed', confirmed_at: new Date() },
+          data: { state: 'confirmed', confirmed_at: new Date() },
         });
         onCommit(() => next.forEach((booking) => notifications().promoted(booking)));
       });
@@ -158,7 +158,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
     async cancelAllForWorkshop(workshop: LockedWorkshop) {
       await strapi.db.transaction(async ({ onCommit }) => {
         const active = await bookings().findMany({
-          where: { workshop: workshop.id, status: { $in: ACTIVE } },
+          where: { workshop: workshop.id, state: { $in: ACTIVE } },
         });
 
         if (active.length === 0) {
@@ -167,7 +167,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         await bookings().updateMany({
           where: { id: { $in: active.map(({ id }) => id) } },
-          data: { status: 'cancelled', cancelled_at: new Date(), active_key: null },
+          data: { state: 'cancelled', cancelled_at: new Date(), active_key: null },
         });
         onCommit(() => active.forEach((booking) => notifications().workshopCancelled(booking)));
       });
@@ -176,7 +176,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
     /** Staff see every booking. Everyone else sees only their own. */
     async findMany(viewer: Viewer, { status, workshop, pagination }: BookingFilters) {
       const where = {
-        ...(status && { status }),
+        ...(status && { state: status }),
         ...(workshop && { workshop: { documentId: workshop } }),
         ...(!isStaff(viewer) && { user: viewer.id }),
       };
@@ -212,7 +212,7 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
     async hasActiveBookings(workshopId: number): Promise<boolean> {
       const active = await bookings().count({
-        where: { workshop: workshopId, status: { $in: ACTIVE } },
+        where: { workshop: workshopId, state: { $in: ACTIVE } },
       });
       return active > 0;
     },
@@ -241,15 +241,15 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
         .getConnection(tableName)
         .join(name, `${name}.${joinColumn.name}`, `${tableName}.id`)
         .whereIn(workshopId, workshopIds)
-        .whereIn(`${tableName}.status`, ACTIVE)
-        .groupBy(workshopId, `${tableName}.status`)
-        .select({ workshopId, status: `${tableName}.status` })
+        .whereIn(`${tableName}.state`, ACTIVE)
+        .groupBy(workshopId, `${tableName}.state`)
+        .select({ workshopId, state: `${tableName}.state` })
         .count({ total: '*' });
 
       for (const row of rows as unknown as Array<Record<string, unknown>>) {
         const entry = counts.get(Number(row.workshopId));
         if (entry) {
-          entry[row.status as keyof BookingCounts] = Number(row.total);
+          entry[row.state as keyof BookingCounts] = Number(row.total);
         }
       }
 

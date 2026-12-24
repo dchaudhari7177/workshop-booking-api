@@ -32,8 +32,8 @@ const newWorkshop = async () => ({
   instructors: [(await createInstructor(app.strapi)).documentId],
 });
 const create = (data: object) => app.api(staff.token).post('/api/workshops').send({ data });
-const count = (workshop: { id: number }, status: string) =>
-  app.strapi.db.query('api::booking.booking').count({ where: { workshop: workshop.id, status } });
+const count = (workshop: { id: number }, state: string) =>
+  app.strapi.db.query('api::booking.booking').count({ where: { workshop: workshop.id, state } });
 const statusesOf = (responses: Array<{ status: number }>) =>
   responses.map(({ status }) => status).sort();
 
@@ -88,7 +88,7 @@ describe('requests at the same moment', () => {
     const rows = await app.strapi.db
       .query('api::booking.booking')
       .findMany({ where: { workshop: workshop.id }, orderBy: { id: 'asc' } });
-    expect(rows.map(({ status }) => status)).toEqual([
+    expect(rows.map(({ state }) => state)).toEqual([
       ...Array(5).fill('cancelled'),
       ...Array(5).fill('confirmed'),
       ...Array(2).fill('waitlisted'),
@@ -154,7 +154,7 @@ describe('requests at the same moment', () => {
 describe('the database as a second line of defence', () => {
   it('refuses two active bookings for one user and workshop, even without the lock', async () => {
     const row = (reference: string) => ({
-      data: { reference, status: 'confirmed', active_key: 'same:key' },
+      data: { reference, state: 'confirmed', active_key: 'same:key' },
     });
     await app.strapi.db.query('api::booking.booking').create(row('WB-FIRST'));
 

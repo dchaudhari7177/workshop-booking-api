@@ -2,7 +2,7 @@ import type { Core } from '@strapi/strapi';
 
 interface NotifiableBooking {
   reference: string;
-  status: string;
+  state: string;
 }
 
 /**
@@ -14,7 +14,7 @@ const createNotificationService = ({ strapi }: { strapi: Core.Strapi }) => {
     strapi.log.info(`[email stub] ${template} -> booking ${reference}`);
 
   return {
-    booked: (booking: NotifiableBooking) => send(`booking-${booking.status}`, booking),
+    booked: (booking: NotifiableBooking) => send(`booking-${booking.state}`, booking),
     cancelled: (booking: NotifiableBooking) => send('booking-cancelled', booking),
     promoted: (booking: NotifiableBooking) => send('promoted-from-waitlist', booking),
     workshopCancelled: (booking: NotifiableBooking) => send('workshop-cancelled', booking),

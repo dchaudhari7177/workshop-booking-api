@@ -15,7 +15,7 @@
       "type": "string",
       "required": true
     },
-    "status": {
+    "state": {
       "type": "enumeration",
       "enum": ["confirmed", "waitlisted", "cancelled"],
       "required": true

@@ -11,7 +11,7 @@ const POPULATE = { cover_image: true, instructors: { populate: { photo: true } }
 const SOONEST_FIRST = [{ start_time: 'asc' }, { id: 'asc' }];
 
 interface StatsFilters {
-  status?: LockedWorkshop['status'];
+  status?: LockedWorkshop['state'];
   pagination: Pagination;
 }
 
@@ -26,7 +26,7 @@ interface UpcomingFilters {
 export interface LockedWorkshop {
   id: number;
   documentId: string;
-  status: 'draft' | 'open' | 'cancelled';
+  state: 'draft' | 'open' | 'cancelled';
   capacity: number;
   start_time: string | Date;
   end_time: string | Date;
@@ -44,7 +44,7 @@ const invalid = (field: string, message: string) =>
   });
 
 /** What the public may see: open workshops that have not started yet. */
-const visibleToPublic = (now: Date) => ({ status: 'open', start_time: { $gt: now } });
+const visibleToPublic = (now: Date) => ({ state: 'open', start_time: { $gt: now } });
 
 const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
   const workshops = () => strapi.db.query(WORKSHOP);
@@ -77,7 +77,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
   /** Checks the parts of the input that need the database, and maps them to Strapi's format. */
   const toDocument = async (input: Partial<WorkshopInput>, current?: { id: number }) => {
-    const { instructors, cover_image, ...fields } = input;
+    const { instructors, cover_image, status, ...fields } = input;
 
     if (fields.slug) {
       const owner = await workshops().findOne({ where: { slug: fields.slug } });
@@ -109,6 +109,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
     return {
       ...fields,
+      ...(status && { state: status }),
       ...(instructors && { instructors: { set: instructors } }),
       ...(cover_image !== undefined && { cover_image }),
     };
@@ -250,7 +251,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
     async cancel(documentId: string, viewer: Viewer) {
       const current = await workshops().findOne({ where: { documentId } });
 
-      if (current?.status === 'cancelled') {
+      if (current?.state === 'cancelled') {
         throw conflict('WORKSHOP_CANCELLED', 'This workshop is already cancelled');
       }
 
@@ -283,7 +284,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         const after: LockedWorkshop = {
           ...before,
-          status: changes.status ?? before.status,
+          state: changes.state ?? before.state,
           capacity: changes.capacity ?? before.capacity,
           start_time: changes.start_time ?? before.start_time,
           end_time: changes.end_time ?? before.end_time,
@@ -291,11 +292,11 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         this.guardCreate(after);
 
-        if (before.status === 'cancelled' && after.status !== 'cancelled') {
+        if (before.state === 'cancelled' && after.state !== 'cancelled') {
           throw conflict('WORKSHOP_CANCELLED', 'A cancelled workshop cannot be reopened');
         }
         if (
-          after.status === 'draft' &&
+          after.state === 'draft' &&
           (await bookingService(strapi).hasActiveBookings(before.id))
         ) {
           throw conflict(
@@ -317,7 +318,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
         const result = await write();
 
-        if (after.status === 'cancelled') {
+        if (after.state === 'cancelled') {
           await bookingService(strapi).cancelAllForWorkshop(after);
         } else {
           await bookingService(strapi).fillFreeSeats(after);
@@ -345,7 +346,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
 
     /** Bookings and revenue for each workshop, whatever its status. */
     async findStats({ status, pagination }: StatsFilters) {
-      const where = status ? { status } : {};
+      const where = status ? { state: status } : {};
       const [rows, total] = await Promise.all([
         workshops().findMany({ where, orderBy: SOONEST_FIRST, ...toOffset(pagination) }),
         workshops().count({ where }),
@@ -359,7 +360,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
           documentId: workshop.documentId,
           title: workshop.title,
           slug: workshop.slug,
-          status: workshop.status,
+          status: workshop.state,
           start_time: workshop.start_time,
           capacity: workshop.capacity,
           price: workshop.price,

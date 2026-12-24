@@ -106,6 +106,29 @@ describe('staff-only access', () => {
   });
 });
 
+describe('signing in', () => {
+  it('returns tokens in the body, also in production over plain HTTP', async () => {
+    const signIn = () =>
+      app
+        .api()
+        .post('/api/auth/local')
+        .send({ identifier: `${asha.username}@example.com`, password: 'Password123!' });
+    const { NODE_ENV } = process.env;
+    process.env.NODE_ENV = 'production';
+    const { status, body } = await signIn();
+    process.env.NODE_ENV = NODE_ENV;
+
+    expect(status).toBe(200);
+    await app.api(body.jwt).get('/api/bookings').expect(200);
+    const renewed = await app
+      .api()
+      .post('/api/auth/refresh')
+      .send({ refreshToken: body.refreshToken })
+      .expect(200);
+    await app.api(renewed.body.jwt).get('/api/bookings').expect(200);
+  });
+});
+
 describe('creating a workshop', () => {
   it('creates a draft by default and builds a unique slug from the title', async () => {
     const first = await app
@@ -303,7 +326,7 @@ describe('cancelling a workshop', () => {
   });
 
   it('is final', async () => {
-    const workshop = await createWorkshop(app.strapi, { status: 'cancelled' });
+    const workshop = await createWorkshop(app.strapi, { state: 'cancelled' });
 
     await update(workshop, { status: 'open' }).expect(409);
     await app.api(staff.token).post(`/api/workshops/${workshop.documentId}/cancel`).expect(409);
@@ -311,33 +334,57 @@ describe('cancelling a workshop', () => {
   });
 });
 
-describe('changes made in the admin panel (Document Service)', () => {
-  it('cancels the bookings of a workshop cancelled there', async () => {
-    const workshop = await createWorkshop(app.strapi);
-    await book(asha, workshop);
+describe('changes made in the admin panel', () => {
+  const entry = (uid: string, documentId: string) =>
+    `/content-manager/collection-types/${uid}/${documentId}`;
+  const workshopEntry = ({ documentId }: { documentId: string }) =>
+    entry('api::workshop.workshop', documentId);
+  let adminToken: string;
 
-    await app.strapi.documents('api::workshop.workshop').update({
-      documentId: workshop.documentId,
-      data: { status: 'cancelled' },
-    });
-
-    expect(await statuses(workshop)).toEqual(['cancelled']);
+  beforeAll(async () => {
+    const { body } = await app
+      .api()
+      .post('/admin/register-admin')
+      .send({
+        firstname: 'Ada',
+        lastname: 'Admin',
+        email: 'admin@example.com',
+        password: 'Password123!',
+      })
+      .expect(200);
+    adminToken = body.data.token;
   });
 
-  it('refuses to delete a booked workshop or to edit a booking directly', async () => {
+  it('can save a workshop, and follows the booking rules', async () => {
+    const workshop = await createWorkshop(app.strapi, { capacity: 1 });
+    await book(asha, workshop);
+    await book(ben, workshop);
+    const save = (changes: object) =>
+      app.api(adminToken).put(workshopEntry(workshop)).send(changes);
+    // The panel sends the whole form, not only what changed.
+    const { title, slug, start_time, end_time, price, state } = workshop;
+    const form = { title, slug, start_time, end_time, price, state };
+
+    await save({ ...form, capacity: 2 }).expect(200);
+    expect(await statuses(workshop)).toEqual(['confirmed', 'confirmed']);
+    await save({ ...form, capacity: 1 }).expect(409);
+    await save({ ...form, capacity: 2, state: 'cancelled' }).expect(200);
+    expect(await statuses(workshop)).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it('cannot delete a booked workshop or edit a booking', async () => {
     const booked = await createWorkshop(app.strapi);
     const empty = await createWorkshop(app.strapi);
     const booking = await book(asha, booked);
 
-    await expect(
-      app.strapi.documents('api::workshop.workshop').delete({ documentId: booked.documentId })
-    ).rejects.toThrow('cannot be deleted');
-    await expect(
-      app.strapi
-        .documents('api::booking.booking')
-        .update({ documentId: booking.documentId, data: { status: 'cancelled' } })
-    ).rejects.toThrow('booking API');
-    await app.strapi.documents('api::workshop.workshop').delete({ documentId: empty.documentId });
+    await app.api(adminToken).delete(workshopEntry(booked)).expect(409);
+    await app.api(adminToken).delete(workshopEntry(empty)).expect(200);
+    await app
+      .api(adminToken)
+      .put(entry('api::booking.booking', booking.documentId))
+      .send({ state: 'cancelled' })
+      .expect(403);
+    expect(await statuses(booked)).toEqual(['confirmed']);
   });
 });
 
@@ -370,7 +417,7 @@ describe('GET /api/workshops/stats', () => {
       price: 0.1,
       start_time: inHours(10),
     });
-    await createWorkshop(app.strapi, { title: 'Draft', status: 'draft', start_time: inHours(20) });
+    await createWorkshop(app.strapi, { title: 'Draft', state: 'draft', start_time: inHours(20) });
     const cancelled = await createWorkshop(app.strapi, {
       title: 'Cancelled',
       start_time: inHours(30),

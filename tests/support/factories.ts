@@ -45,7 +45,7 @@ export const createWorkshop = (strapi: Core.Strapi, overrides: Record<string, un
       end_time: inHours(50),
       capacity: 5,
       price: 100,
-      status: 'open',
+      state: 'open',
       ...overrides,
     },
   });

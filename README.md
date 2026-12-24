@@ -68,6 +68,7 @@ CI runs both on every push.
 | --- | --- | --- |
 | `POST /api/auth/local` | anyone | Sign in |
 | `POST /api/auth/local/register` | anyone | Sign up as a customer |
+| `POST /api/auth/refresh` | anyone | Swap a refresh token for a new access token |
 | `GET /api/workshops` | anyone | Open, future workshops, soonest first |
 | `GET /api/workshops/:id` | anyone | One workshop, by `documentId` or slug |
 | `GET /api/instructors`, `GET /api/instructors/:id` | anyone | Instructors |
@@ -125,7 +126,7 @@ curl -X POST http://localhost:1337/api/auth/local \
   -d '{"identifier":"alice@example.com","password":"Password123!"}'
 ```
 
-Send the `jwt` from the response as `Authorization: Bearer <jwt>`. It lasts two hours. Strapi allows about ten sign-in attempts a minute.
+Send the `jwt` from the response as `Authorization: Bearer <jwt>`. It lasts two hours. To get a new one, send the `refreshToken` as `{"refreshToken":"…"}` to `POST /api/auth/refresh`. Strapi allows about ten sign-in attempts a minute.
 
 ### Book and cancel
 
@@ -247,6 +248,8 @@ The code is in [`booking.ts`](src/api/booking/services/booking.ts) (`book`, `can
 **Where things live.** Controllers read the request and shape the response. Services hold the rules. Input is validated with Zod in each API's `validation` folder. Responses are built field by field in [`serializers.ts`](src/utils/serializers.ts), so a new private field cannot leak by accident.
 
 **Strapi's draft and publish is off.** It stores two rows for each document, a draft and a published one. A booking would then have to choose which row to point at, and there would be two rows to lock. The brief's own `status` field does the job with one row.
+
+**`status` is stored as `state`.** The API says `status`, as the brief does. In the database it is `state`, because Strapi's admin panel takes any field called `status` for its own draft/published flag and then refuses to save the entry.
 
 **Staff only, twice.** Role permissions decide who can call an endpoint. The [`is-staff` policy](src/policies/is-staff.ts) checks again in code, so ticking the wrong box in the admin panel does not open the staff endpoints to customers.
 

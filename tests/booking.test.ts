@@ -89,9 +89,9 @@ describe('booking a workshop', () => {
   });
 
   it.each([
-    ['cancelled', { status: 'cancelled' }, 409, 'WORKSHOP_CANCELLED'],
+    ['cancelled', { state: 'cancelled' }, 409, 'WORKSHOP_CANCELLED'],
     ['already started', { start_time: inHours(-1) }, 409, 'WORKSHOP_STARTED'],
-    ['draft', { status: 'draft' }, 404, undefined],
+    ['draft', { state: 'draft' }, 404, undefined],
   ])('refuses to book a workshop that is %s', async (_case, overrides, status, code) => {
     const workshop = await createWorkshop(app.strapi, overrides);
 

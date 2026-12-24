@@ -18,8 +18,8 @@ describe('GET /api/workshops', () => {
   it('returns only open workshops that start in the future, soonest first', async () => {
     await createWorkshop(app.strapi, { title: 'Later', start_time: inHours(72) });
     await createWorkshop(app.strapi, { title: 'Sooner', start_time: inHours(24) });
-    await createWorkshop(app.strapi, { title: 'Draft', status: 'draft' });
-    await createWorkshop(app.strapi, { title: 'Cancelled', status: 'cancelled' });
+    await createWorkshop(app.strapi, { title: 'Draft', state: 'draft' });
+    await createWorkshop(app.strapi, { title: 'Cancelled', state: 'cancelled' });
     await createWorkshop(app.strapi, { title: 'Started', start_time: inHours(-1) });
 
     const response = await app.api().get('/api/workshops').expect(200);
@@ -144,8 +144,8 @@ describe('GET /api/workshops/:id', () => {
   });
 
   it.each([
-    ['draft', { status: 'draft' }],
-    ['cancelled', { status: 'cancelled' }],
+    ['draft', { state: 'draft' }],
+    ['cancelled', { state: 'cancelled' }],
     ['started', { start_time: inHours(-1) }],
   ])('hides a %s workshop from the public', async (_case, overrides) => {
     const workshop = await createWorkshop(app.strapi, overrides);
@@ -157,7 +157,7 @@ describe('GET /api/workshops/:id', () => {
 describe('GET /api/instructors', () => {
   it('lists instructors without exposing their draft workshops', async () => {
     const instructor = await createInstructor(app.strapi, 'Zoe');
-    await createWorkshop(app.strapi, { status: 'draft', instructors: [instructor.id] });
+    await createWorkshop(app.strapi, { state: 'draft', instructors: [instructor.id] });
 
     const { body } = await app.api().get(`/api/instructors/${instructor.documentId}`).expect(200);
 

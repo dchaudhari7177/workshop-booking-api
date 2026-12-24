@@ -188,7 +188,7 @@ const seed = async (strapi: Core.Strapi) => {
     const { id, documentId } = await workshops.create({
       data: {
         ...fields,
-        status: 'open',
+        state: 'open',
         start_time: bookableStart,
         end_time: new Date(bookableStart.getTime() + hours * 60 * 60 * 1000),
         instructors: teachers.map((teacher) => teacher.id),
@@ -204,7 +204,7 @@ const seed = async (strapi: Core.Strapi) => {
     if (finalStatus) {
       await strapi
         .documents('api::workshop.workshop')
-        .update({ documentId, data: { status: finalStatus } });
+        .update({ documentId, data: { state: finalStatus } });
     }
     if (startsInDays <= 0) {
       await workshops.update({

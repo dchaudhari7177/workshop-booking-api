@@ -1,6 +1,9 @@
 /**
  * The public shape of every response, listed field by field. Anything added to a content
  * type later stays private until it is added here too.
+ *
+ * `status` is stored as `state`: Strapi's admin panel takes any field called `status` for
+ * its own draft/published flag, and then refuses to save the entry.
  */
 type Row = Record<string, any>;
 
@@ -31,7 +34,7 @@ export const serializeWorkshop = (workshop: Row) => ({
   capacity: workshop.capacity,
   seats_left: workshop.seats_left,
   price: workshop.price,
-  status: workshop.status,
+  status: workshop.state,
   cover_image: media(workshop.cover_image),
   instructors: (workshop.instructors ?? []).map(serializeInstructor),
   createdAt: workshop.createdAt,
@@ -42,7 +45,7 @@ export const serializeWorkshop = (workshop: Row) => ({
 export const serializeBooking = (booking: Row, { includeUser }: { includeUser: boolean }) => ({
   documentId: booking.documentId,
   reference: booking.reference,
-  status: booking.status,
+  status: booking.state,
   confirmed_at: booking.confirmed_at ?? null,
   cancelled_at: booking.cancelled_at ?? null,
   createdAt: booking.createdAt,
@@ -53,7 +56,7 @@ export const serializeBooking = (booking: Row, { includeUser }: { includeUser: b
     start_time: booking.workshop.start_time,
     end_time: booking.workshop.end_time,
     price: booking.workshop.price,
-    status: booking.workshop.status,
+    status: booking.workshop.state,
   },
   ...(includeUser && {
     user: booking.user && {

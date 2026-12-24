@@ -453,7 +453,7 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
     reference: Schema.Attribute.String & Schema.Attribute.Required;
-    status: Schema.Attribute.Enumeration<['confirmed', 'waitlisted', 'cancelled']> &
+    state: Schema.Attribute.Enumeration<['confirmed', 'waitlisted', 'cancelled']> &
       Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> & Schema.Attribute.Private;
@@ -541,7 +541,7 @@ export interface ApiWorkshopWorkshop extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     slug: Schema.Attribute.UID<'title'> & Schema.Attribute.Required;
     start_time: Schema.Attribute.DateTime & Schema.Attribute.Required;
-    status: Schema.Attribute.Enumeration<['draft', 'open', 'cancelled']> &
+    state: Schema.Attribute.Enumeration<['draft', 'open', 'cancelled']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'draft'>;
     title: Schema.Attribute.String &

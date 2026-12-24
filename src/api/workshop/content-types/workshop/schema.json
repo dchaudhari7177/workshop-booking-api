@@ -46,7 +46,7 @@
       "min": 0,
       "max": 99999999.99
     },
-    "status": {
+    "state": {
       "type": "enumeration",
       "enum": ["draft", "open", "cancelled"],
       "default": "draft",
@@ -70,8 +70,8 @@
       "type": "unique"
     },
     {
-      "name": "workshops_status_start_time_index",
-      "columns": ["status", "start_time"]
+      "name": "workshops_state_start_time_index",
+      "columns": ["state", "start_time"]
     }
   ]
 }
