@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests on ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: SQLite
+            command: npm test
+          - database: Postgres
+            command: npm run test:postgres
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: workshops
+          POSTGRES_USER: workshops
+          POSTGRES_PASSWORD: workshops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U workshops -d workshops"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: ${{ matrix.command }}
