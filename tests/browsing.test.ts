@@ -65,9 +65,18 @@ describe('GET /api/workshops', () => {
 
   it('filters by date range and treats a bare date as the whole UTC day', async () => {
     const year = new Date().getUTCFullYear() + 1;
-    await createWorkshop(app.strapi, { title: 'Before', start_time: `${year}-03-09T23:59:00.000Z` });
-    await createWorkshop(app.strapi, { title: 'Morning', start_time: `${year}-03-10T00:00:00.000Z` });
-    await createWorkshop(app.strapi, { title: 'Evening', start_time: `${year}-03-12T21:30:00.000Z` });
+    await createWorkshop(app.strapi, {
+      title: 'Before',
+      start_time: `${year}-03-09T23:59:00.000Z`,
+    });
+    await createWorkshop(app.strapi, {
+      title: 'Morning',
+      start_time: `${year}-03-10T00:00:00.000Z`,
+    });
+    await createWorkshop(app.strapi, {
+      title: 'Evening',
+      start_time: `${year}-03-12T21:30:00.000Z`,
+    });
     await createWorkshop(app.strapi, { title: 'After', start_time: `${year}-03-13T00:00:00.000Z` });
 
     const range = await app.api().get(`/api/workshops?from=${year}-03-10&to=${year}-03-12`);

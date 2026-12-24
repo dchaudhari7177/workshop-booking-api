@@ -49,7 +49,10 @@ export const rangeBoundary = (edge: 'start' | 'end') =>
     });
 
 const wholeNumber = (message: string) =>
-  z.string({ error: message }).regex(/^\d{1,9}$/, message).transform(Number);
+  z
+    .string({ error: message })
+    .regex(/^\d{1,9}$/, message)
+    .transform(Number);
 
 /** Strapi's own page-based pagination: `pagination[page]` and `pagination[pageSize]`. */
 export const pagination = z

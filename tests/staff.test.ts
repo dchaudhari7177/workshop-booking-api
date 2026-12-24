@@ -91,7 +91,12 @@ describe('staff-only access', () => {
       app
         .api()
         .post('/api/auth/local/register')
-        .send({ username: 'mallory', email: 'mallory@example.com', password: 'Password123!', ...extra });
+        .send({
+          username: 'mallory',
+          email: 'mallory@example.com',
+          password: 'Password123!',
+          ...extra,
+        });
 
     await signUp({ role: role.id }).expect(400);
     const { body } = await signUp({}).expect(200);
@@ -188,7 +193,11 @@ describe('creating a workshop', () => {
     await app.strapi
       .plugin('upload')
       .service('upload')
-      .remove(await app.strapi.db.query('plugin::upload.file').findOne({ where: { id: upload.body[0].id } }));
+      .remove(
+        await app.strapi.db
+          .query('plugin::upload.file')
+          .findOne({ where: { id: upload.body[0].id } })
+      );
   });
 });
 
@@ -328,9 +337,7 @@ describe('changes made in the admin panel (Document Service)', () => {
         .documents('api::booking.booking')
         .update({ documentId: booking.documentId, data: { status: 'cancelled' } })
     ).rejects.toThrow('booking API');
-    await app.strapi
-      .documents('api::workshop.workshop')
-      .delete({ documentId: empty.documentId });
+    await app.strapi.documents('api::workshop.workshop').delete({ documentId: empty.documentId });
   });
 });
 
