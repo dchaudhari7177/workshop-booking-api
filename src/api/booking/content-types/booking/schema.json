@@ -1,0 +1,56 @@
+{
+  "kind": "collectionType",
+  "collectionName": "bookings",
+  "info": {
+    "singularName": "booking",
+    "pluralName": "bookings",
+    "displayName": "Booking",
+    "description": "One user's place (or waitlist place) in one workshop"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "reference": {
+      "type": "string",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["confirmed", "waitlisted", "cancelled"],
+      "required": true
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "workshop": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::workshop.workshop"
+    },
+    "confirmed_at": {
+      "type": "datetime"
+    },
+    "cancelled_at": {
+      "type": "datetime"
+    },
+    "active_key": {
+      "type": "string",
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "bookings_reference_unique",
+      "columns": ["reference"],
+      "type": "unique"
+    },
+    {
+      "name": "bookings_active_key_unique",
+      "columns": ["active_key"],
+      "type": "unique"
+    }
+  ]
+}
