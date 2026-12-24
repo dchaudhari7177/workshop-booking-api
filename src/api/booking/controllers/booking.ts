@@ -17,6 +17,13 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.body = { data: serializeBooking(booking, { includeUser: isStaff(user) }), meta: {} };
   },
 
+  async cancel(ctx: Context) {
+    const { user } = ctx.state;
+    const booking = await bookingService(strapi).cancel(ctx.params.id, user);
+
+    ctx.body = { data: serializeBooking(booking, { includeUser: isStaff(user) }), meta: {} };
+  },
+
   async find(ctx: Context) {
     const { user } = ctx.state;
     const query = validate(listQuery, ctx.query);

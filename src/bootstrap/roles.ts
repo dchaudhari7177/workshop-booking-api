@@ -14,6 +14,7 @@ const BOOK = [
   'api::booking.booking.create',
   'api::booking.booking.find',
   'api::booking.booking.findOne',
+  'api::booking.booking.cancel',
 ];
 
 /** Which endpoints each role may call, keyed by role type. */

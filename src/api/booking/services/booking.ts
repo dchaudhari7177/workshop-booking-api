@@ -5,7 +5,7 @@ import { conflict } from '../../../utils/errors';
 import { workshopService } from '../../../utils/services';
 import { toOffset, type Pagination } from '../../../utils/validation';
 import { isStaff, type Viewer } from '../../../utils/viewer';
-import { hasStarted } from '../../workshop/services/workshop';
+import { hasStarted, type LockedWorkshop } from '../../workshop/services/workshop';
 import type { NotificationService } from './notification';
 
 const BOOKING = 'api::booking.booking';
@@ -85,6 +85,73 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
       });
 
       return this.findOne(created.documentId, viewer);
+    },
+
+    /** Cancels a booking. If that frees a seat, the oldest waitlisted booking takes it. */
+    async cancel(bookingDocumentId: string, viewer: Viewer) {
+      const { workshop: target } = await this.findOne(bookingDocumentId, viewer);
+
+      await strapi.db.transaction(async ({ onCommit }) => {
+        const workshop = await workshopService(strapi).lock(target.documentId);
+        // Read again under the lock: the booking may have been promoted or cancelled meanwhile.
+        const booking = await bookings().findOne({ where: { documentId: bookingDocumentId } });
+
+        if (!workshop || !booking) {
+          throw new errors.NotFoundError('Booking not found');
+        }
+        if (booking.status === 'cancelled') {
+          throw conflict('BOOKING_ALREADY_CANCELLED', 'This booking is already cancelled');
+        }
+        if (hasStarted(workshop)) {
+          throw conflict('WORKSHOP_STARTED', 'This workshop has already started');
+        }
+
+        await bookings().update({
+          where: { id: booking.id },
+          data: { status: 'cancelled', cancelled_at: new Date(), active_key: null },
+        });
+        onCommit(() => notifications().cancelled(booking));
+
+        await this.fillFreeSeats(workshop);
+      });
+
+      return this.findOne(bookingDocumentId, viewer);
+    },
+
+    /**
+     * Moves waitlisted bookings into free seats, oldest first.
+     * The caller must hold the workshop lock.
+     */
+    async fillFreeSeats(workshop: LockedWorkshop) {
+      if (workshop.status !== 'open' || hasStarted(workshop)) {
+        return;
+      }
+
+      const freeSeats = workshop.capacity - (await countConfirmed(workshop.id));
+
+      if (freeSeats <= 0) {
+        return;
+      }
+
+      await strapi.db.transaction(async ({ onCommit }) => {
+        const next = await bookings().findMany({
+          where: { workshop: workshop.id, status: 'waitlisted' },
+          // Ids are handed out under the workshop lock, so they follow the queue exactly.
+          // createdAt can tie within a millisecond, or drift between servers.
+          orderBy: { id: 'asc' },
+          limit: freeSeats,
+        });
+
+        if (next.length === 0) {
+          return;
+        }
+
+        await bookings().updateMany({
+          where: { id: { $in: next.map(({ id }) => id) } },
+          data: { status: 'confirmed', confirmed_at: new Date() },
+        });
+        onCommit(() => next.forEach((booking) => notifications().promoted(booking)));
+      });
     },
 
     /** Staff see every booking. Everyone else sees only their own. */
