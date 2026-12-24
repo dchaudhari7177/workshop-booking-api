@@ -20,6 +20,8 @@ const BOOK = [
 
 const MANAGE = [
   'api::workshop.workshop.create',
+  'api::workshop.workshop.update',
+  'api::workshop.workshop.cancel',
   'api::workshop.workshop.stats',
   // For cover images: upload a file first, then send its id with the workshop.
   'plugin::upload.content-api.upload',

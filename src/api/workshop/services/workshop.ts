@@ -188,7 +188,6 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
         throw invalid('start_time', 'must be in the future');
       }
 
-      this.guardCreate(input);
       const data = await toDocument(input);
       const slug = input.slug ?? (await slugFor(input.title));
       const created = await strapi
@@ -199,11 +198,109 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       return this.findOne(created.documentId, viewer);
     },
 
+    /** Changes only the given fields. The booking rules are applied in `guardUpdate`. */
+    async update(documentId: string, input: Partial<WorkshopInput>, viewer: Viewer) {
+      const current = await workshops().findOne({ where: { documentId } });
+
+      if (!current) {
+        throw new errors.NotFoundError('Workshop not found');
+      }
+
+      const { start_time } = input;
+      const moved = start_time && start_time.getTime() !== new Date(current.start_time).getTime();
+
+      if (moved && hasStarted({ start_time })) {
+        throw invalid('start_time', 'must be in the future');
+      }
+
+      const data = await toDocument(input, current);
+      await strapi
+        .documents(WORKSHOP)
+        .update({ documentId, data: data as any })
+        .catch(refuseTakenSlug);
+
+      return this.findOne(documentId, viewer);
+    },
+
+    /** Cancels a workshop. Its bookings are cancelled in the same transaction. */
+    async cancel(documentId: string, viewer: Viewer) {
+      const current = await workshops().findOne({ where: { documentId } });
+
+      if (current?.status === 'cancelled') {
+        throw conflict('WORKSHOP_CANCELLED', 'This workshop is already cancelled');
+      }
+
+      return this.update(documentId, { status: 'cancelled' }, viewer);
+    },
+
     /** Rules every new workshop has to meet, whether it comes from the API or the admin panel. */
     guardCreate({ start_time, end_time }: Partial<LockedWorkshop>) {
       if (start_time && end_time && !isAfter(end_time, start_time)) {
         throw invalid('end_time', 'must be later than start_time');
       }
+    },
+
+    /**
+     * Wraps every write to an existing workshop, from the API or the admin panel. Under the
+     * workshop lock it refuses changes that would break bookings, runs the write, and then
+     * brings the bookings in line: all cancelled with the workshop, or promoted into new seats.
+     */
+    async guardUpdate<T>(
+      documentId: string,
+      changes: Partial<LockedWorkshop>,
+      write: () => Promise<T>
+    ): Promise<T> {
+      return strapi.db.transaction(async () => {
+        const before = await this.lock(documentId);
+
+        if (!before) {
+          return write();
+        }
+
+        const after: LockedWorkshop = {
+          ...before,
+          status: changes.status ?? before.status,
+          capacity: changes.capacity ?? before.capacity,
+          start_time: changes.start_time ?? before.start_time,
+          end_time: changes.end_time ?? before.end_time,
+        };
+
+        this.guardCreate(after);
+
+        if (before.status === 'cancelled' && after.status !== 'cancelled') {
+          throw conflict('WORKSHOP_CANCELLED', 'A cancelled workshop cannot be reopened');
+        }
+        if (
+          after.status === 'draft' &&
+          (await bookingService(strapi).hasActiveBookings(before.id))
+        ) {
+          throw conflict(
+            'WORKSHOP_HAS_BOOKINGS',
+            'This workshop has bookings, so it cannot go back to draft. Cancel it instead'
+          );
+        }
+        if (after.capacity < before.capacity) {
+          const confirmed = await bookingService(strapi).countConfirmed(before.id);
+
+          if (after.capacity < confirmed) {
+            throw conflict(
+              'CAPACITY_BELOW_CONFIRMED',
+              `Capacity cannot go below the ${confirmed} confirmed bookings`,
+              { confirmed }
+            );
+          }
+        }
+
+        const result = await write();
+
+        if (after.status === 'cancelled') {
+          await bookingService(strapi).cancelAllForWorkshop(after);
+        } else {
+          await bookingService(strapi).fillFreeSeats(after);
+        }
+
+        return result;
+      });
     },
 
     /** Bookings and revenue for each workshop, whatever its status. */

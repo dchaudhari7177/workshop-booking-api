@@ -51,8 +51,17 @@ const newWorkshop = z.strictObject({
   status: z.enum(['draft', 'open'], { error: 'must be "draft" or "open"' }).default('draft'),
 });
 
+const workshopChanges = z
+  .strictObject({
+    ...fields,
+    status: z.enum(['draft', 'open', 'cancelled'], { error: STATUS_MESSAGE }),
+  })
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, 'must change at least one field');
+
 /** Strapi's convention: the attributes go inside `data`. */
 export const createBody = z.strictObject({ data: newWorkshop });
+export const updateBody = z.strictObject({ data: workshopChanges });
 
 export type WorkshopInput = Omit<z.output<typeof newWorkshop>, 'status'> & {
   status: 'draft' | 'open' | 'cancelled';

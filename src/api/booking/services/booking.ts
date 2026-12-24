@@ -154,6 +154,25 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
       });
     },
 
+    /** Cancels every active booking of a workshop. The caller must hold the workshop lock. */
+    async cancelAllForWorkshop(workshop: LockedWorkshop) {
+      await strapi.db.transaction(async ({ onCommit }) => {
+        const active = await bookings().findMany({
+          where: { workshop: workshop.id, status: { $in: ACTIVE } },
+        });
+
+        if (active.length === 0) {
+          return;
+        }
+
+        await bookings().updateMany({
+          where: { id: { $in: active.map(({ id }) => id) } },
+          data: { status: 'cancelled', cancelled_at: new Date(), active_key: null },
+        });
+        onCommit(() => active.forEach((booking) => notifications().workshopCancelled(booking)));
+      });
+    },
+
     /** Staff see every booking. Everyone else sees only their own. */
     async findMany(viewer: Viewer, { status, workshop, pagination }: BookingFilters) {
       const where = {
@@ -190,6 +209,13 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
 
     /** Confirmed bookings for one workshop. Runs in the current transaction, if any. */
     countConfirmed,
+
+    async hasActiveBookings(workshopId: number): Promise<boolean> {
+      const active = await bookings().count({
+        where: { workshop: workshopId, status: { $in: ACTIVE } },
+      });
+      return active > 0;
+    },
 
     /** Counts for a page of workshops in a single grouped query, instead of one query each. */
     async countByWorkshop(workshopIds: number[]): Promise<Map<number, BookingCounts>> {
