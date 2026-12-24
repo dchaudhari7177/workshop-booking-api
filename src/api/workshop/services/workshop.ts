@@ -303,6 +303,22 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       });
     },
 
+    /** Deleting a workshop would strand its bookings, cancelled ones included. */
+    async guardDelete<T>(documentId: string, remove: () => Promise<T>): Promise<T> {
+      return strapi.db.transaction(async () => {
+        const workshop = await this.lock(documentId);
+
+        if (workshop && (await bookingService(strapi).hasBookings(workshop.id))) {
+          throw conflict(
+            'WORKSHOP_HAS_BOOKINGS',
+            'This workshop has bookings, so it cannot be deleted. Cancel it instead'
+          );
+        }
+
+        return remove();
+      });
+    },
+
     /** Bookings and revenue for each workshop, whatever its status. */
     async findStats({ status, pagination }: StatsFilters) {
       const where = status ? { status } : {};

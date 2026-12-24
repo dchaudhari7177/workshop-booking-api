@@ -217,6 +217,11 @@ const createBookingService = ({ strapi }: { strapi: Core.Strapi }) => {
       return active > 0;
     },
 
+    /** Whether anyone ever booked this workshop, cancelled bookings included. */
+    async hasBookings(workshopId: number): Promise<boolean> {
+      return (await bookings().count({ where: { workshop: workshopId } })) > 0;
+    },
+
     /** Counts for a page of workshops in a single grouped query, instead of one query each. */
     async countByWorkshop(workshopIds: number[]): Promise<Map<number, BookingCounts>> {
       const counts = new Map<number, BookingCounts>(
