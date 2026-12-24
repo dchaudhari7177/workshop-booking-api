@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Strapi build output and runtime files
+dist/
+build/
+.cache/
+.tmp/
+.strapi/
+.strapi-updater.json
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Tests
+coverage/
+
+# Logs, OS and editor files
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

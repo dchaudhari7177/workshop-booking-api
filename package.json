@@ -1,0 +1,51 @@
+{
+  "name": "workshop-booking-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Workshop booking API: browse workshops, book a seat, join a waitlist. Built with Strapi 5.",
+  "scripts": {
+    "dev": "strapi develop",
+    "build": "strapi build",
+    "start": "strapi start",
+    "strapi": "strapi",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@strapi/database": "5.68.0",
+    "@strapi/plugin-users-permissions": "5.68.0",
+    "@strapi/strapi": "5.68.0",
+    "@strapi/utils": "5.68.0",
+    "better-sqlite3": "12.11.1",
+    "http-errors": "2.0.0",
+    "pg": "^8.23.1",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.30.3",
+    "styled-components": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/http-errors": "^2.0.5",
+    "@types/node": "^22",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.0.0 <=26.x.x",
+    "npm": ">=6.0.0"
+  },
+  "strapi": {
+    "uuid": "671fea32-c377-4308-b322-d80cfaaa2e6c",
+    "installId": "b50c06ffd21dc1f67820af5e92cda949af2d95f4f187321fb1345d9723152584"
+  },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "esbuild": true,
+    "@swc/core": true,
+    "core-js-pure": false
+  }
+}
