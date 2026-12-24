@@ -1,0 +1,24 @@
+import type { Core } from '@strapi/strapi';
+import type { Context } from 'koa';
+import { serializeWorkshop } from '../../../utils/serializers';
+import { workshopService } from '../../../utils/services';
+import { paginationMeta, validate } from '../../../utils/validation';
+import { listQuery } from '../validation/workshop';
+
+export default ({ strapi }: { strapi: Core.Strapi }) => ({
+  async find(ctx: Context) {
+    const query = validate(listQuery, ctx.query);
+    const { results, total } = await workshopService(strapi).findUpcoming(query);
+
+    ctx.body = {
+      data: results.map(serializeWorkshop),
+      meta: paginationMeta(query.pagination, total),
+    };
+  },
+
+  async findOne(ctx: Context) {
+    const workshop = await workshopService(strapi).findOne(ctx.params.id, ctx.state.user);
+
+    ctx.body = { data: serializeWorkshop(workshop), meta: {} };
+  },
+});
