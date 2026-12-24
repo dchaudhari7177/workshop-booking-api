@@ -8,6 +8,11 @@ const WORKSHOP = 'api::workshop.workshop';
 const POPULATE = { cover_image: true, instructors: { populate: { photo: true } } };
 const SOONEST_FIRST = [{ start_time: 'asc' }, { id: 'asc' }];
 
+interface StatsFilters {
+  status?: LockedWorkshop['status'];
+  pagination: Pagination;
+}
+
 interface UpcomingFilters {
   instructor?: string;
   from?: Date;
@@ -109,6 +114,35 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       return result;
     },
 
+    /** Bookings and revenue for each workshop, whatever its status. */
+    async findStats({ status, pagination }: StatsFilters) {
+      const where = status ? { status } : {};
+      const [rows, total] = await Promise.all([
+        workshops().findMany({ where, orderBy: SOONEST_FIRST, ...toOffset(pagination) }),
+        workshops().count({ where }),
+      ]);
+      const counts = await bookingService(strapi).countByWorkshop(rows.map(({ id }) => id));
+
+      const results = rows.map((workshop) => {
+        const { confirmed, waitlisted } = counts.get(workshop.id)!;
+
+        return {
+          documentId: workshop.documentId,
+          title: workshop.title,
+          slug: workshop.slug,
+          status: workshop.status,
+          start_time: workshop.start_time,
+          capacity: workshop.capacity,
+          price: workshop.price,
+          confirmed_count: confirmed,
+          waitlist_count: waitlisted,
+          // Multiply in cents: 3 x 0.10 is 0.30, not 0.30000000000000004.
+          revenue: (confirmed * Math.round(workshop.price * 100)) / 100,
+        };
+      });
+
+      return { results, total };
+    },
   };
 };
 

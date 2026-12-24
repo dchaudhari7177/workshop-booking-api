@@ -3,7 +3,7 @@ import type { Context } from 'koa';
 import { serializeWorkshop } from '../../../utils/serializers';
 import { workshopService } from '../../../utils/services';
 import { paginationMeta, validate } from '../../../utils/validation';
-import { listQuery } from '../validation/workshop';
+import { listQuery, statsQuery } from '../validation/workshop';
 
 export default ({ strapi }: { strapi: Core.Strapi }) => ({
   async find(ctx: Context) {
@@ -20,5 +20,12 @@ export default ({ strapi }: { strapi: Core.Strapi }) => ({
     const workshop = await workshopService(strapi).findOne(ctx.params.id, ctx.state.user);
 
     ctx.body = { data: serializeWorkshop(workshop), meta: {} };
+  },
+
+  async stats(ctx: Context) {
+    const query = validate(statsQuery, ctx.query);
+    const { results, total } = await workshopService(strapi).findStats(query);
+
+    ctx.body = { data: results, meta: paginationMeta(query.pagination, total) };
   },
 });

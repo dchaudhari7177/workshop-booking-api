@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { STAFF_ROLE } from '../utils/viewer';
 
 const ROLE = 'plugin::users-permissions.role';
 const PERMISSION = 'plugin::users-permissions.permission';
@@ -17,17 +18,39 @@ const BOOK = [
   'api::booking.booking.cancel',
 ];
 
+const MANAGE = [
+  'api::workshop.workshop.stats',
+];
+
 /** Which endpoints each role may call, keyed by role type. */
 const ACCESS: Record<string, string[]> = {
   public: BROWSE,
   authenticated: [...BROWSE, ...BOOK],
+  [STAFF_ROLE]: [...BROWSE, ...BOOK, ...MANAGE, 'plugin::users-permissions.user.me'],
+};
+
+const ensureStaffRole = async (strapi: Core.Strapi) => {
+  const existing = await strapi.db.query(ROLE).findOne({ where: { type: STAFF_ROLE } });
+
+  if (!existing) {
+    await strapi.db.query(ROLE).create({
+      data: {
+        name: 'Staff',
+        type: STAFF_ROLE,
+        description: 'Manages workshops and sees all bookings.',
+      },
+    });
+  }
 };
 
 /**
- * Grants the API's permissions on every start, so a fresh database works without any
- * clicking in the admin panel. It only adds what is missing and never removes anything.
+ * Creates the staff role and grants the API's permissions on every start, so a fresh
+ * database works without any clicking in the admin panel. It only adds what is missing and
+ * never removes anything.
  */
 export const ensureRolesAndPermissions = async (strapi: Core.Strapi) => {
+  await ensureStaffRole(strapi);
+
   for (const [type, actions] of Object.entries(ACCESS)) {
     const role = await strapi.db.query(ROLE).findOne({ where: { type } });
     const granted = await strapi.db.query(PERMISSION).findMany({ where: { role: role.id } });
