@@ -37,3 +37,29 @@ export const serializeWorkshop = (workshop: Row) => ({
   createdAt: workshop.createdAt,
   updatedAt: workshop.updatedAt,
 });
+
+/** `user` is only included for staff: customers already know whose booking it is. */
+export const serializeBooking = (booking: Row, { includeUser }: { includeUser: boolean }) => ({
+  documentId: booking.documentId,
+  reference: booking.reference,
+  status: booking.status,
+  confirmed_at: booking.confirmed_at ?? null,
+  cancelled_at: booking.cancelled_at ?? null,
+  createdAt: booking.createdAt,
+  workshop: booking.workshop && {
+    documentId: booking.workshop.documentId,
+    title: booking.workshop.title,
+    slug: booking.workshop.slug,
+    start_time: booking.workshop.start_time,
+    end_time: booking.workshop.end_time,
+    price: booking.workshop.price,
+    status: booking.workshop.status,
+  },
+  ...(includeUser && {
+    user: booking.user && {
+      id: booking.user.id,
+      username: booking.user.username,
+      email: booking.user.email,
+    },
+  }),
+});

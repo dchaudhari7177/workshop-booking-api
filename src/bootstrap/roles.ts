@@ -10,10 +10,16 @@ const BROWSE = [
   'api::instructor.instructor.findOne',
 ];
 
+const BOOK = [
+  'api::booking.booking.create',
+  'api::booking.booking.find',
+  'api::booking.booking.findOne',
+];
+
 /** Which endpoints each role may call, keyed by role type. */
 const ACCESS: Record<string, string[]> = {
   public: BROWSE,
-  authenticated: BROWSE,
+  authenticated: [...BROWSE, ...BOOK],
 };
 
 /**

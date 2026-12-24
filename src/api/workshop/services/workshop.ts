@@ -15,6 +15,19 @@ interface UpcomingFilters {
   pagination: Pagination;
 }
 
+/** The columns of a workshop that booking rules depend on, read under the row lock. */
+export interface LockedWorkshop {
+  id: number;
+  documentId: string;
+  status: 'draft' | 'open' | 'cancelled';
+  capacity: number;
+  start_time: string | Date;
+  end_time: string | Date;
+}
+
+export const hasStarted = ({ start_time }: Pick<LockedWorkshop, 'start_time'>) =>
+  new Date(start_time).getTime() <= Date.now();
+
 /** What the public may see: open workshops that have not started yet. */
 const visibleToPublic = (now: Date) => ({ status: 'open', start_time: { $gt: now } });
 
@@ -32,6 +45,28 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
   };
 
   return {
+    /**
+     * Reads a workshop and locks its row until the current transaction ends.
+     *
+     * This lock is what prevents overbooking. Whoever wants to change a workshop's seats or
+     * bookings takes it first, so on Postgres they queue here (`SELECT ... FOR UPDATE`).
+     * SQLite has no row locks and needs none: Strapi gives it a single connection, so whole
+     * transactions already run one at a time.
+     */
+    async lock(documentId: string): Promise<LockedWorkshop | null> {
+      if (!strapi.db.inTransaction()) {
+        throw new Error('A workshop can only be locked inside a transaction');
+      }
+
+      return strapi.db
+        .queryBuilder(WORKSHOP)
+        .select('*')
+        .where({ documentId })
+        .first()
+        .forUpdate()
+        .execute();
+    },
+
     /** Open workshops that start in the future, soonest first. */
     async findUpcoming({ instructor, from, to, pagination }: UpcomingFilters) {
       const base = visibleToPublic(new Date());
@@ -73,6 +108,7 @@ const createWorkshopService = ({ strapi }: { strapi: Core.Strapi }) => {
       const [result] = await withSeatsLeft([workshop]);
       return result;
     },
+
   };
 };
 
