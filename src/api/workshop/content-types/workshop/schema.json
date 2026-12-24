@@ -1,0 +1,77 @@
+{
+  "kind": "collectionType",
+  "collectionName": "workshops",
+  "info": {
+    "singularName": "workshop",
+    "pluralName": "workshops",
+    "displayName": "Workshop",
+    "description": "A paid workshop with a limited number of seats"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 200
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "title",
+      "required": true
+    },
+    "description": {
+      "type": "text",
+      "maxLength": 10000
+    },
+    "start_time": {
+      "type": "datetime",
+      "required": true
+    },
+    "end_time": {
+      "type": "datetime",
+      "required": true
+    },
+    "capacity": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 10000
+    },
+    "price": {
+      "type": "decimal",
+      "required": true,
+      "min": 0,
+      "max": 99999999.99
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["draft", "open", "cancelled"],
+      "default": "draft",
+      "required": true
+    },
+    "cover_image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": ["images"]
+    },
+    "instructors": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::instructor.instructor"
+    }
+  },
+  "indexes": [
+    {
+      "name": "workshops_slug_unique",
+      "columns": ["slug"],
+      "type": "unique"
+    },
+    {
+      "name": "workshops_status_start_time_index",
+      "columns": ["status", "start_time"]
+    }
+  ]
+}
